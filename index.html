@@ -1,12 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="es" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/amagi/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>amagi</title>
-    <script type="module" crossorigin src="/amagi/assets/index-Yn4mwkJT.js"></script>
-    <link rel="stylesheet" crossorigin href="/amagi/assets/index-Hoa_LHJz.css">
+    <meta name="theme-color" content="#0b1120" />
+    <script>
+      // Apply the theme before first paint (dark by default) to avoid a flash
+      document.documentElement.dataset.theme =
+        localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+    </script>
+    <script type="module" crossorigin src="/amagi/assets/index-6-S2xXa1.js"></script>
+    <link rel="stylesheet" crossorigin href="/amagi/assets/index-Bq1RxLsN.css">
   </head>
   <body>
     <div id="root"></div>
