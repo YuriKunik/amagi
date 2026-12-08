@@ -1,8 +1,8 @@
 import { useState, useRef } from 'react';
 import './index.css';
 import type { Participant, Expense } from './types';
-import { calculateOutingSummary } from './logic';
-import { usePersistentState } from './hooks';
+import { calculateOutingSummary, evaluateExpression } from './logic';
+import { usePersistentState, useTheme } from './hooks';
 import { toPng, toBlob } from 'html-to-image';
 import logo from './assets/logo.png';
 
@@ -26,7 +26,12 @@ function getTodayIsoString(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function getCardBackground(el: HTMLElement): string {
+  return getComputedStyle(el).backgroundColor || '#ffffff';
+}
+
 function App() {
+  const [theme, toggleTheme] = useTheme();
   const [participants, setParticipants] = usePersistentState<Participant[]>('participants', []);
   const [expenses, setExpenses] = usePersistentState<Expense[]>('expenses', []);
   const [newName, setNewName] = useState('');
@@ -35,7 +40,7 @@ function App() {
   
   // Expense Form State
   const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState<number | ''>('');
+  const [amount, setAmount] = useState('');
   const [payerId, setPayerId] = useState('');
   const [selectedParticipants, setSelectedParticipants] = useState<string[]>(() =>
     participants.map((p) => p.id)
@@ -105,15 +110,22 @@ function App() {
     setShowSummary(false);
   };
 
+  const evaluatedAmount = evaluateExpression(amount);
+  const isAmountExpression = /[-+*/x×÷()]/i.test(amount.trim().replace(/^[-+]/, ''));
+
   const addExpense = () => {
-    if (!description.trim() || !amount || !payerId || selectedParticipants.length === 0) {
+    if (!description.trim() || !amount.trim() || !payerId || selectedParticipants.length === 0) {
       alert("Por favor completa la descripción, el monto, quién pagó y al menos un participante.");
+      return;
+    }
+    if (evaluatedAmount === null || evaluatedAmount <= 0) {
+      alert("El monto no es válido. Podés usar números y operaciones como (20 + 50 + 20) / 2.");
       return;
     }
     const newExpense: Expense = {
       id: crypto.randomUUID(),
       description: description.trim(),
-      amount: Number(amount),
+      amount: evaluatedAmount,
       payerId,
       participantIds: selectedParticipants,
     };
@@ -196,7 +208,7 @@ function App() {
       });
     }
     
-    text += `\n${separator}\n     Generado con amagi.github.io/amagi    \n${separator}`;
+    text += `\n${separator}\n     Generado con yurikunik.github.io/amagi    \n${separator}`;
     return text;
   };
 
@@ -215,7 +227,7 @@ function App() {
       const dataUrl = await toPng(summaryRef.current, {
         cacheBust: true,
         pixelRatio: 2,
-        backgroundColor: '#ffffff',
+        backgroundColor: getCardBackground(summaryRef.current),
       });
       const link = document.createElement('a');
       link.download = `resumen-gastos-${getTodayIsoString()}.png`;
@@ -236,7 +248,7 @@ function App() {
       const blob = await toBlob(summaryRef.current, {
         cacheBust: true,
         pixelRatio: 2,
-        backgroundColor: '#ffffff',
+        backgroundColor: getCardBackground(summaryRef.current),
       });
       if (!blob) throw new Error('No se pudo generar el archivo de imagen');
 
@@ -288,6 +300,15 @@ function App() {
   return (
     <div className="container">
       <header style={{ textAlign: 'center', marginBottom: '2rem' }}>
+        <button
+          type="button"
+          className="theme-toggle"
+          onClick={toggleTheme}
+          title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+        >
+          {theme === 'dark' ? '☀️' : '🌙'}
+        </button>
         <img src={logo} alt="amagi logo" style={{ height: '80px', marginBottom: '1rem' }} />
         <h1 style={{ margin: 0 }}>amagi</h1>
         <p>Cuentas claras para salidas en grupo</p>
@@ -381,13 +402,19 @@ function App() {
           <div className="form-field">
             <label>Monto total</label>
             <input
-              type="number"
-              placeholder="0.00"
-              min="0"
-              step="any"
+              type="text"
+              placeholder="Ej: 4500 o (2000 + 3500) / 2"
+              autoComplete="off"
               value={amount}
-              onChange={(e) => setAmount(e.target.value === '' ? '' : Number(e.target.value))}
+              onChange={(e) => setAmount(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && addExpense()}
+              aria-invalid={amount.trim() !== '' && evaluatedAmount === null}
             />
+            {amount.trim() !== '' && (evaluatedAmount === null ? (
+              <span className="amount-preview invalid">Expresión inválida</span>
+            ) : isAmountExpression && (
+              <span className="amount-preview">= {formatCurrency(evaluatedAmount)}</span>
+            ))}
           </div>
 
           <div className="form-field">
@@ -529,7 +556,7 @@ function App() {
                   .join(', ');
 
                 return (
-                  <div key={e.id} style={{ padding: '8px 0', borderBottom: '1px dashed #eee' }}>
+                  <div key={e.id} className="expense-detail-row">
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
                       <strong>{e.description}</strong>
                       <strong>{formatCurrency(e.amount)}</strong>
@@ -657,8 +684,8 @@ function App() {
 
             <button
               type="button"
-              className="outline"
-              style={{ width: '100%', marginTop: '24px', color: 'var(--danger)', borderColor: '#fca5a5' }}
+              className="outline-danger"
+              style={{ width: '100%', marginTop: '24px' }}
               onClick={handleResetAll}
             >
               🔄 Reiniciar toda la salida

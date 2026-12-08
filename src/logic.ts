@@ -107,3 +107,69 @@ export function calculateSettlements(
   const summary = calculateOutingSummary(participants, expenses);
   return summary.settlements;
 }
+
+/**
+ * Safely evaluates a simple arithmetic expression such as "(20 + 50 + 20) / 2".
+ * Supports + - * / parentheses, unary minus, decimals ("." or ","), and the
+ * symbols x, ×, ÷. Returns null if the expression is invalid or not finite.
+ */
+export function evaluateExpression(input: string): number | null {
+  const src = input
+    .replace(/\s+/g, '')
+    .replace(/,/g, '.')
+    .replace(/[x×]/gi, '*')
+    .replace(/÷/g, '/');
+  if (!src) return null;
+
+  let pos = 0;
+  const peek = () => src[pos];
+
+  const parseNumber = (): number | null => {
+    const match = /^\d*\.?\d+|^\d+\.?/.exec(src.slice(pos));
+    if (!match) return null;
+    pos += match[0].length;
+    return parseFloat(match[0]);
+  };
+
+  const parseFactor = (): number | null => {
+    if (peek() === '+' || peek() === '-') {
+      const sign = src[pos++] === '-' ? -1 : 1;
+      const value = parseFactor();
+      return value === null ? null : sign * value;
+    }
+    if (peek() === '(') {
+      pos++;
+      const value = parseSum();
+      if (value === null || peek() !== ')') return null;
+      pos++;
+      return value;
+    }
+    return parseNumber();
+  };
+
+  const parseProduct = (): number | null => {
+    let left = parseFactor();
+    while (left !== null && (peek() === '*' || peek() === '/')) {
+      const op = src[pos++];
+      const right = parseFactor();
+      if (right === null) return null;
+      left = op === '*' ? left * right : left / right;
+    }
+    return left;
+  };
+
+  function parseSum(): number | null {
+    let left = parseProduct();
+    while (left !== null && (peek() === '+' || peek() === '-')) {
+      const op = src[pos++];
+      const right = parseProduct();
+      if (right === null) return null;
+      left = op === '+' ? left + right : left - right;
+    }
+    return left;
+  }
+
+  const result = parseSum();
+  if (result === null || pos !== src.length || !Number.isFinite(result)) return null;
+  return Math.round(result * 100) / 100;
+}
