@@ -193,7 +193,7 @@ function App() {
 
     text += "👥 CONSUMO POR PERSONA\n";
     outingSummary.participantSummaries.forEach(ps => {
-      text += `${ps.name.padEnd(15)} | Puso: ${formatCurrency(ps.paid).padStart(10)} | Cons.: ${formatCurrency(ps.consumed).padStart(10)}\n`;
+      text += `• ${ps.name}: puso ${formatCurrency(ps.paid)} · consumió ${formatCurrency(ps.consumed)}\n`;
     });
     text += "\n";
 
